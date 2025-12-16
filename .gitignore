@@ -1,0 +1,22 @@
+# Logs
+*.log
+/tmp/
+
+# Backup files
+*.img
+*.img.gz
+*.bak
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Local helper scripts
+collect-backup-files.sh

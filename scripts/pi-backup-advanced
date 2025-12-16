@@ -1,0 +1,256 @@
+#!/bin/bash
+
+# Advanced Pi Backup Script with Auto USB Detection
+# Usage: pi-backup-advanced [usb|nas|local] [--shrink] [--compress] [--path=PATH]
+
+set -e
+
+STORAGE_TYPE="$1"
+USE_SHRINK=false
+USE_COMPRESS=false
+BACKUP_PATH=""
+STATUS_FILE="/tmp/pi-backup-status.txt"
+LOG_FILE="/tmp/pi-backup.log"
+
+# Parse arguments
+shift
+for arg in "$@"; do
+    case $arg in
+        --shrink)
+            USE_SHRINK=true
+            ;;
+        --compress)
+            USE_COMPRESS=true
+            ;;
+        --path=*)
+            BACKUP_PATH="${arg#*=}"
+            ;;
+    esac
+done
+
+# Function to update status
+update_status() {
+    echo "$1" > "$STATUS_FILE"
+    echo "[$(date '+%H:%M:%S')] $1" >> "$LOG_FILE"
+    echo "[$(date '+%H:%M:%S')] $1"
+}
+
+# Function to auto-detect USB mount
+find_usb_mount() {
+    local usb_path=""
+    
+    # Priority 1: Check /mnt/usb-backup
+    if mountpoint -q /mnt/usb-backup 2>/dev/null; then
+        usb_path="/mnt/usb-backup"
+        echo "✅ USB gefunden: $usb_path (Custom Mount)" | tee -a "$LOG_FILE"
+        echo "$usb_path"
+        return 0
+    fi
+    
+    # Priority 2: Check /media/$USER/* (Desktop Automount)
+    if [ -d "/media/$USER" ]; then
+        usb_path=$(find /media/$USER -maxdepth 1 -type d ! -path "/media/$USER" 2>/dev/null | head -1)
+        if [ -n "$usb_path" ] && [ -d "$usb_path" ]; then
+            echo "✅ USB gefunden: $usb_path (Desktop Automount)" | tee -a "$LOG_FILE"
+            echo "$usb_path"
+            return 0
+        fi
+    fi
+    
+    # Priority 3: Check /media/pi/* (Legacy)
+    if [ -d "/media/pi" ]; then
+        usb_path=$(find /media/pi -maxdepth 1 -type d ! -path "/media/pi" 2>/dev/null | head -1)
+        if [ -n "$usb_path" ] && [ -d "$usb_path" ]; then
+            echo "✅ USB gefunden: $usb_path (Legacy Automount)" | tee -a "$LOG_FILE"
+            echo "$usb_path"
+            return 0
+        fi
+    fi
+    
+    # Priority 4: Find any mounted USB device
+    local usb_device=$(lsblk -no NAME,MOUNTPOINT,TYPE | grep -E "sd[a-z][0-9].*part" | grep -v "^$" | awk '{print $2}' | head -1)
+    if [ -n "$usb_device" ] && [ -d "$usb_device" ]; then
+        echo "✅ USB gefunden: $usb_device (Device Mount)" | tee -a "$LOG_FILE"
+        echo "$usb_device"
+        return 0
+    fi
+    
+    # No USB found
+    echo ""
+    return 1
+}
+
+# Initialize
+echo "RUNNING:0:Initialisierung" > "$STATUS_FILE"
+echo "" > "$LOG_FILE"
+
+DATE=$(date +%Y-%m-%d_%H-%M-%S)
+IMAGE_NAME="pi-backup-$DATE.img"
+
+update_status "RUNNING:5:Backup-Konfiguration"
+
+echo "📦 Raspberry Pi Advanced Backup" | tee -a "$LOG_FILE"
+echo "⏰ Gestartet: $(date)" | tee -a "$LOG_FILE"
+echo "" | tee -a "$LOG_FILE"
+
+# Determine backup path
+case $STORAGE_TYPE in
+    usb)
+        if [ -z "$BACKUP_PATH" ]; then
+            # Auto-detect USB
+            echo "🔍 Suche USB-Laufwerk..." | tee -a "$LOG_FILE"
+            BACKUP_PATH=$(find_usb_mount)
+            
+            if [ -z "$BACKUP_PATH" ]; then
+                update_status "ERROR:0:Kein USB-Laufwerk gefunden! Bitte USB einstecken."
+                echo "❌ Kein USB-Laufwerk gefunden!" | tee -a "$LOG_FILE"
+                echo "💡 Tipp: Stecke einen USB-Stick ein und versuche es erneut." | tee -a "$LOG_FILE"
+                exit 1
+            fi
+        fi
+        echo "💾 Backup-Ziel: USB ($BACKUP_PATH)" | tee -a "$LOG_FILE"
+        ;;
+    local)
+        BACKUP_PATH="/mnt/backup-local"
+        echo "💿 Backup-Ziel: Lokal ($BACKUP_PATH)" | tee -a "$LOG_FILE"
+        ;;
+    *)
+        update_status "ERROR:0:Ungültiger Speichertyp: $STORAGE_TYPE"
+        exit 1
+        ;;
+esac
+
+# Create backup directory
+mkdir -p "$BACKUP_PATH"
+IMAGE="$BACKUP_PATH/$IMAGE_NAME"
+
+echo "" | tee -a "$LOG_FILE"
+echo "📊 Backup-Konfiguration:" | tee -a "$LOG_FILE"
+echo "  Ziel: $IMAGE" | tee -a "$LOG_FILE"
+echo "  PiShrink: $USE_SHRINK" | tee -a "$LOG_FILE"
+echo "  Kompression: $USE_COMPRESS" | tee -a "$LOG_FILE"
+echo "" | tee -a "$LOG_FILE"
+
+# Get SD card size for progress calculation
+SD_SIZE=$(blockdev --getsize64 /dev/mmcblk0 2>/dev/null || echo "31000000000")
+
+# Check available space BEFORE starting backup
+echo "🔍 Prüfe verfügbaren Speicherplatz..." | tee -a "$LOG_FILE"
+AVAILABLE_KB=$(df --output=avail "$BACKUP_PATH" | tail -1)
+REQUIRED_KB=$((SD_SIZE / 1024))
+AVAILABLE_GB=$((AVAILABLE_KB / 1048576))
+REQUIRED_GB=$((REQUIRED_KB / 1048576))
+
+if [ $AVAILABLE_KB -lt $REQUIRED_KB ]; then
+    echo "❌ FEHLER: Nicht genug Speicherplatz!" | tee -a "$LOG_FILE"
+    echo "  Benötigt: ${REQUIRED_GB}GB" | tee -a "$LOG_FILE"
+    echo "  Verfügbar: ${AVAILABLE_GB}GB" | tee -a "$LOG_FILE"
+    echo "  Fehlend: $((REQUIRED_GB - AVAILABLE_GB))GB" | tee -a "$LOG_FILE"
+    update_status "ERROR:0:Nicht genug Platz! Benötigt ${REQUIRED_GB}GB, nur ${AVAILABLE_GB}GB verfügbar"
+    exit 1
+fi
+
+echo "✅ Speicherplatz OK: ${AVAILABLE_GB}GB verfügbar von ${REQUIRED_GB}GB benötigt" | tee -a "$LOG_FILE"
+update_status "RUNNING:8:Speicherplatz geprüft - ${AVAILABLE_GB}GB verfügbar"
+
+# Create image with dd and track progress
+update_status "RUNNING:10:Erstelle Image mit dd (kann 20-40 Min dauern)"
+echo "📦 Erstelle Image mit dd..." | tee -a "$LOG_FILE"
+echo "⚠️  Dies kann 20-40 Minuten dauern..." | tee -a "$LOG_FILE"
+
+# Start dd in background
+dd if=/dev/mmcblk0 of="$IMAGE" bs=4M status=progress 2>&1 | tee -a "$LOG_FILE" &
+DD_PID=$!
+
+# Monitor progress while dd runs
+LAST_PERCENT=10
+while kill -0 $DD_PID 2>/dev/null; do
+    sleep 5
+    if [ -f "$IMAGE" ]; then
+        CURRENT_SIZE=$(stat -c%s "$IMAGE" 2>/dev/null || stat -f%z "$IMAGE" 2>/dev/null || echo "0")
+        
+        if [ "$CURRENT_SIZE" -gt 0 ]; then
+            PERCENT=$((CURRENT_SIZE * 100 / SD_SIZE))
+            
+            # Cap at 45% for dd phase
+            if [ $PERCENT -gt 45 ]; then
+                PERCENT=45
+            fi
+            
+            # Only update if percent changed
+            if [ $PERCENT -ne $LAST_PERCENT ]; then
+                LAST_PERCENT=$PERCENT
+                
+                # Calculate size display
+                MB=$((CURRENT_SIZE / 1048576))
+                if [ $MB -lt 1024 ]; then
+                    SIZE_DISPLAY="${MB}MB"
+                else
+                    GB=$((MB / 1024))
+                    SIZE_DISPLAY="${GB}GB"
+                fi
+                
+                update_status "RUNNING:$PERCENT:Erstelle Image - $SIZE_DISPLAY von 29GB ($PERCENT%)"
+            fi
+        fi
+    fi
+done
+
+# Wait for dd to finish
+wait $DD_PID
+
+ORIGINAL_SIZE=$(du -h "$IMAGE" | cut -f1)
+echo "" | tee -a "$LOG_FILE"
+echo "✅ Image erstellt: $ORIGINAL_SIZE" | tee -a "$LOG_FILE"
+update_status "RUNNING:50:Image erstellt ($ORIGINAL_SIZE)"
+
+# Apply PiShrink
+if [ "$USE_SHRINK" = true ]; then
+    echo "" | tee -a "$LOG_FILE"
+    echo "🔧 Starte PiShrink..." | tee -a "$LOG_FILE"
+    echo "⚠️  Dies kann 20-60 Minuten dauern..." | tee -a "$LOG_FILE"
+    update_status "RUNNING:60:PiShrink läuft (kann 20-60 Min dauern)"
+    
+    if [ "$USE_COMPRESS" = true ]; then
+        /usr/local/bin/pishrink -zv "$IMAGE" 2>&1 | tee -a "$LOG_FILE"
+        FINAL_IMAGE="${IMAGE}.gz"
+    else
+        /usr/local/bin/pishrink -v "$IMAGE" 2>&1 | tee -a "$LOG_FILE"
+        FINAL_IMAGE="$IMAGE"
+    fi
+    
+    FINAL_SIZE=$(du -h "$FINAL_IMAGE" | cut -f1)
+    echo "" | tee -a "$LOG_FILE"
+    echo "✅ PiShrink abgeschlossen!" | tee -a "$LOG_FILE"
+    echo "  Original: $ORIGINAL_SIZE" | tee -a "$LOG_FILE"
+    echo "  Geschrinkt: $FINAL_SIZE" | tee -a "$LOG_FILE"
+    update_status "RUNNING:95:PiShrink fertig ($ORIGINAL_SIZE → $FINAL_SIZE)"
+else
+    # Only compress without shrink
+    if [ "$USE_COMPRESS" = true ]; then
+        echo "" | tee -a "$LOG_FILE"
+        echo "📦 Komprimiere mit gzip..." | tee -a "$LOG_FILE"
+        update_status "RUNNING:90:Komprimiere mit gzip"
+        gzip -v "$IMAGE" 2>&1 | tee -a "$LOG_FILE"
+        FINAL_IMAGE="${IMAGE}.gz"
+        FINAL_SIZE=$(du -h "$FINAL_IMAGE" | cut -f1)
+        echo "✅ Komprimiert: $FINAL_SIZE" | tee -a "$LOG_FILE"
+    else
+        FINAL_IMAGE="$IMAGE"
+        FINAL_SIZE=$ORIGINAL_SIZE
+    fi
+fi
+
+echo "" | tee -a "$LOG_FILE"
+echo "🎉 Backup erfolgreich abgeschlossen!" | tee -a "$LOG_FILE"
+echo "📊 Finale Größe: $FINAL_SIZE" | tee -a "$LOG_FILE"
+echo "💾 Gespeichert: $FINAL_IMAGE" | tee -a "$LOG_FILE"
+echo "⏰ Fertig: $(date)" | tee -a "$LOG_FILE"
+
+# Write final status
+SHRINK_INFO=""
+if [ "$USE_SHRINK" = true ]; then
+    SHRINK_INFO=" (geschrinkt: $ORIGINAL_SIZE → $FINAL_SIZE)"
+fi
+
+update_status "SUCCESS:100:Backup erfolgreich!$SHRINK_INFO|$FINAL_IMAGE"

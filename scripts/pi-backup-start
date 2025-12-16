@@ -1,0 +1,21 @@
+#!/bin/bash
+# Wrapper to start backup as background service
+# Usage: pi-backup-start [usb|local] [--shrink] [--compress] [--path=PATH]
+
+ARGS="$@"
+
+# Create a unique job ID
+JOB_ID=$(date +%s)
+
+# Write arguments to temp file
+echo "$ARGS" > /tmp/pi-backup-args-$JOB_ID.txt
+
+# Start systemd service with arguments
+echo "RUNNING:0:Starte Backup-Service" > /tmp/pi-backup-status.txt
+
+# Run in background with nohup instead of systemd-run
+nohup /usr/local/bin/pi-backup-advanced $ARGS > /tmp/pi-backup-output.log 2>&1 &
+echo $! > /tmp/pi-backup.pid
+
+echo "Backup-Service gestartet: pi-backup-job-$JOB_ID"
+echo "Status-Datei: /tmp/pi-backup-status.txt"

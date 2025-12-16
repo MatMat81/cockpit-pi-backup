@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8">
+    <title>Pi Backup</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background: #f5f5f5;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            color: #333;
+        }
+
+        .card {
+            border: 2px solid #ddd;
+            padding: 20px;
+            margin: 15px 0;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .card:hover {
+            background: #f0f0f0;
+            border-color: #0066cc;
+        }
+
+        .card.selected {
+            border-color: #0066cc;
+            background: #e6f2ff;
+        }
+
+        .card.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .card h3 {
+            margin-top: 0;
+        }
+
+        .icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+
+        .status {
+            margin: 10px 0;
+            padding: 10px;
+            background: #f9f9f9;
+            border-left: 4px solid #ddd;
+        }
+
+        .status.success {
+            border-color: #28a745;
+            background: #d4edda;
+        }
+
+        .status.error {
+            border-color: #dc3545;
+            background: #f8d7da;
+        }
+
+        .status.info {
+            border-color: #17a2b8;
+            background: #d1ecf1;
+        }
+
+        .status.warning {
+            border-color: #ffc107;
+            background: #fff3cd;
+        }
+
+        button {
+            padding: 12px 24px;
+            font-size: 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+
+        .btn-primary {
+            background: #007bff;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #0056b3;
+        }
+
+        .btn-primary:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #c82333;
+        }
+
+        .log {
+            background: #1a1a1a;
+            color: #00ff00;
+            padding: 15px;
+            font-family: monospace;
+            max-height: 400px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            margin: 15px 0;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        input[type="checkbox"] {
+            margin-right: 8px;
+        }
+
+        label {
+            display: block;
+            margin: 10px 0;
+        }
+
+        .progress {
+            background: #f0f0f0;
+            border-radius: 4px;
+            height: 35px;
+            margin: 15px 0;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .progress-bar {
+            background: #007bff;
+            height: 100%;
+            line-height: 35px;
+            color: white;
+            text-align: center;
+            transition: width 0.5s;
+            font-weight: bold;
+        }
+
+        .progress-bar.success {
+            background: #28a745;
+        }
+
+        .progress-bar.warning {
+            background: #ffc107;
+            color: #000;
+        }
+
+        .progress-bar.error {
+            background: #dc3545;
+        }
+
+        .running-badge {
+            display: inline-block;
+            background: #ffc107;
+            color: #000;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        .backup-list {
+            margin-top: 20px;
+        }
+
+        .backup-item {
+            padding: 15px;
+            margin: 10px 0;
+            background: #f9f9f9;
+            border-left: 4px solid #007bff;
+            border-radius: 4px;
+        }
+
+        .backup-item .name {
+            font-weight: bold;
+            font-size: 16px;
+        }
+
+        .backup-item .details {
+            color: #666;
+            font-size: 14px;
+            margin-top: 5px;
+        }
+
+        .backup-item .actions {
+            margin-top: 10px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        table th,
+        table td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+
+        table th {
+            background: #f5f5f5;
+            font-weight: bold;
+        }
+
+        .alert {
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 4px;
+        }
+
+        .alert-info {
+            background: #d1ecf1;
+            border-left: 4px solid #17a2b8;
+        }
+
+        .alert-success {
+            background: #d4edda;
+            border-left: 4px solid #28a745;
+        }
+
+        .alert-warning {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+        }
+    </style>
+    <script src="../base1/cockpit.js"></script>
+</head>
+
+<body>
+    <div class="container">
+        <h1>🗂️ Raspberry Pi Backup</h1>
+
+        <!-- Admin-Rechte Warnung -->
+        <div id="admin-warning" class="alert alert-warning" style="display:none; margin: 20px 0;">
+            <h3>⚠️ Administratorrechte erforderlich!</h3>
+            <p><strong>Für Backup-Funktionen werden erweiterte Rechte benötigt.</strong></p>
+            <p>Klicke oben rechts auf <strong>"Administrativer Zugang"</strong> und aktiviere die erweiterten Rechte.
+            </p>
+            <p>Ansonsten können keine Backups erstellt werden.</p>
+        </div>
+
+        <!-- Running Status Alert -->
+        <div id="running-alert" class="alert alert-info hidden">
+            <span class="running-badge">⏳ BACKUP LÄUFT</span>
+            <strong id="running-status">Backup wird ausgeführt...</strong>
+            <button class="btn-danger" id="btn-cancel-backup" style="float: right; padding: 8px 20px;">
+                🛑 Backup abbrechen
+            </button>
+        </div>
+
+        <!-- Completed Status Alert -->
+        <div id="completed-alert" class="alert alert-success hidden">
+            <strong>✅ Letztes Backup erfolgreich!</strong>
+            <div id="completed-details"></div>
+        </div>
+
+        <h2>Backup-Ziel wählen</h2>
+
+        <div class="card" id="card-usb">
+            <div class="icon">💾</div>
+            <h3>USB-Laufwerk
+                <button class="btn-secondary" id="btn-refresh-usb"
+                    style="float: right; padding: 5px 10px; font-size: 12px;">🔄 USB neu erkennen</button>
+            </h3>
+            <div id="usb-status" class="status info">Prüfe USB...</div>
+        </div>
+
+        <div class="card" id="card-local">
+            <div class="icon">💿</div>
+            <h3>Lokale SD-Karte</h3>
+            <div id="local-status" class="status info">Prüfe lokalen Speicher...</div>
+        </div>
+
+        <h2>Backup-Optionen</h2>
+        <label><input type="checkbox" id="opt-shrink" checked> PiShrink aktivieren (Image verkleinern - spart viel
+            Speicherplatz)</label>
+        <label><input type="checkbox" id="opt-compress" checked> Gzip-Kompression (.gz - zusätzliche
+            Kompression)</label>
+
+        <div style="margin: 20px 0;">
+            <button class="btn-primary" id="btn-start" disabled>🚀 Backup starten</button>
+            <button class="btn-secondary" id="btn-refresh">🔄 Aktualisieren</button>
+            <button class="btn-secondary" id="btn-check-status">📊 Status prüfen</button>
+        </div>
+
+        <!-- Progress Container -->
+        <div id="progress-container" class="hidden">
+            <h2>Backup-Fortschritt</h2>
+            <h3 id="progress-phase" style="margin-bottom: 10px;">Vorbereitung...</h3>
+            <div class="progress">
+                <div class="progress-bar" id="progress-bar" style="width: 0%">0%</div>
+            </div>
+            <p id="progress-info" style="color: #666; font-style: italic;"></p>
+        </div>
+
+        <!-- Live Status Monitor (always visible) -->
+        <div id="status-monitor" style="margin-top: 30px;">
+            <h2>📡 Live Status-Monitor
+                <span style="float: right; font-size: 14px; color: #666;">
+                    Aktualisiert alle 10 Sekunden
+                </span>
+            </h2>
+            <div class="log" id="status-log" style="min-height: 150px;">
+                Warte auf Status-Updates...
+            </div>
+        </div>
+
+        <!-- Detailed Log (expandable) -->
+        <div id="output" class="hidden">
+            <h2>Detailliertes Backup-Log
+                <button class="btn-secondary" style="float: right; padding: 5px 15px;" id="btn-clear-log">🗑️ Log
+                    löschen</button>
+                <button class="btn-secondary" style="float: right; padding: 5px 15px; margin-right: 10px;"
+                    id="btn-show-detailed">📄 Details anzeigen</button>
+            </h2>
+            <div class="log" id="log"></div>
+        </div>
+
+        <!-- Backup History -->
+        <div id="history-section" style="margin-top: 40px;">
+            <h2>Backup-Historie</h2>
+            <div style="margin-bottom: 15px;">
+                <button class="btn-secondary" id="btn-list-backups">🔄 Liste aktualisieren</button>
+                <span id="backup-space-info" style="margin-left: 20px; color: #666; font-weight: bold;"></span>
+            </div>
+            <div id="backup-list" class="backup-list">
+                <p style="color: #666;">Klicke auf "Liste aktualisieren" um Backups anzuzeigen</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var selectedTarget = null;
+        var usbPath = null;
+        var backupRunning = false;
+        var statusCheckInterval = null;
+        var logCheckInterval = null;
+        var lastLogSize = 0;
+        var isCheckingStatus = false;
+        var lastAdminState = undefined;
+
+
+        // Initialize Cockpit
+        cockpit.transport.wait(function () {
+            checkStorage();
+            checkBackupStatus();
+            startStatusPolling();
+            startLogPolling();
+            statusLog('🚀 Status-Monitor gestartet');
+            statusLog('📡 Prüfe Backup-Status...');
+
+            // Check admin status using Cockpit 287 API
+            function updateAdminStatus() {
+                // In Cockpit 287: Check if we can do superuser actions
+                cockpit.spawn(['id', '-u'], { superuser: 'try' })
+                    .done(function (output) {
+                        var uid = parseInt(output.trim());
+                        var hasAdmin = (uid === 0); // root = admin access active
+                        // statusLog('DEBUG: UID=' + uid + ', hasAdmin=' + hasAdmin);
+                        if (!hasAdmin) {
+                            // Eingeschränkter Zugang
+                            document.getElementById('admin-warning').style.display = 'block';
+                            document.getElementById('btn-start').disabled = true;
+                            document.getElementById('btn-start').innerHTML = '🔒 Admin-Rechte benötigt';
+
+                            if (lastAdminState !== false) {
+                                statusLog('⚠️ Eingeschränkter Zugang - Admin-Rechte erforderlich');
+                                lastAdminState = false;
+                            }
+                        } else {
+                            // Administrativer Zugang
+                            document.getElementById('admin-warning').style.display = 'none';
+                            document.getElementById('btn-start').innerHTML = '🚀 Backup starten';
+
+                            if (selectedTarget && !backupRunning) {
+                                document.getElementById('btn-start').disabled = false;
+
+                                if (lastAdminState !== true) {
+                                    statusLog('✅ Admin-Rechte aktiv - Backup bereit');
+                                    lastAdminState = true;
+                                }
+                            } else {
+                                if (lastAdminState !== true) {
+                                    statusLog('✅ Admin-Rechte aktiv');
+                                    lastAdminState = true;
+                                }
+                            }
+                        }
+                    })
+                    .fail(function () {
+                        // Fallback: No admin
+                        document.getElementById('admin-warning').style.display = 'block';
+                        document.getElementById('btn-start').disabled = true;
+                        document.getElementById('btn-start').innerHTML = '🔒 Admin-Rechte benötigt';
+
+                        if (lastAdminState !== false) {
+                            statusLog('⚠️ Admin-Rechte erforderlich');
+                            lastAdminState = false;
+                        }
+                    });
+            }
+
+            // Initial check
+            updateAdminStatus();
+
+            // Poll every 3 seconds
+            setInterval(updateAdminStatus, 10000);
+        });
+
+        // Card selection
+        document.getElementById('btn-refresh-usb').onclick = function () {
+            checkStorage();
+            statusLog('🔄 USB-Erkennung aktualisiert');
+        };
+
+        document.getElementById('card-usb').onclick = function () {
+            if (!usbPath || backupRunning) return;
+            selectCard('usb');
+        };
+
+        document.getElementById('card-local').onclick = function () {
+            if (backupRunning) return;
+            selectCard('local');
+        };
+
+        function selectCard(target) {
+            var cards = document.querySelectorAll('.card');
+            for (var i = 0; i < cards.length; i++) {
+                cards[i].classList.remove('selected');
+            }
+            document.getElementById('card-' + target).classList.add('selected');
+            selectedTarget = target;
+
+            // Check admin rights before enabling button
+            cockpit.user().then(function (user) {
+                if (user.privileged && !backupRunning) {
+                    document.getElementById('btn-start').disabled = false;
+                }
+            });
+        }
+
+        // Button handlers
+        document.getElementById('btn-refresh').onclick = function () {
+            checkStorage();
+        };
+
+        document.getElementById('btn-check-status').onclick = function () {
+            checkBackupStatus();
+            statusLog('🔄 Manueller Status-Check ausgelöst');
+        };
+
+        document.getElementById('btn-cancel-backup').onclick = function () {
+            if (confirm('⚠️ WARNUNG: Backup wirklich abbrechen?\n\nDas unfertige Backup-Image wird gelöscht.\nDiese Aktion kann nicht rückgängig gemacht werden!')) {
+                cancelBackup();
+            }
+        };
+
+        document.getElementById('btn-clear-log').onclick = function () {
+            document.getElementById('log').textContent = '';
+        };
+
+        document.getElementById('btn-show-detailed').onclick = function () {
+            showDetailedLog();
+        };
+
+        document.getElementById('btn-list-backups').onclick = function () {
+            listBackups();
+        };
+
+        // Start backup
+        document.getElementById('btn-start').onclick = function () {
+            if (!selectedTarget || backupRunning) {
+                alert('Bitte wähle ein Backup-Ziel!');
+                return;
+            }
+
+            if (!confirm('Backup starten? Dies kann 30-90 Minuten dauern und den Pi belasten.')) {
+                return;
+            }
+
+            var cmd = ['/usr/local/bin/pi-backup-advanced', selectedTarget];
+
+            if (document.getElementById('opt-shrink').checked) {
+                cmd.push('--shrink');
+            }
+            if (document.getElementById('opt-compress').checked) {
+                cmd.push('--compress');
+            }
+
+            if (selectedTarget === 'usb' && usbPath) {
+                cmd.push('--path=' + usbPath);
+            } else {
+                cmd.push('--path=/mnt/backup-local');
+            }
+
+            startBackup(cmd);
+        };
+
+        function checkStorage() {
+            // Check for USB in multiple locations
+            cockpit.spawn(['bash', '-c', 'if mountpoint -q /mnt/usb-backup; then echo "/mnt/usb-backup"; elif [ -d "/media/pi" ]; then find /media/pi -maxdepth 1 -type d ! -path "/media/pi" 2>/dev/null | head -1; fi'],
+                { superuser: 'try' })
+                .done(function (output) {
+                    usbPath = output.trim();
+
+                    if (usbPath && usbPath !== '') {
+                        // Get size info
+                        cockpit.spawn(['df', '-h', usbPath], { superuser: 'try' })
+                            .done(function (dfOutput) {
+                                var lines = dfOutput.split('\n');
+                                if (lines.length > 1) {
+                                    var parts = lines[1].split(/\s+/);
+                                    document.getElementById('usb-status').innerHTML = '<strong>✅ USB gefunden!</strong><br>Größe: ' + parts[1] + ' - Frei: ' + parts[3] + '<br>' + usbPath;
+                                    document.getElementById('usb-status').className = 'status success';
+                                }
+                            });
+                    } else {
+                        usbPath = null;
+                        document.getElementById('usb-status').innerHTML = '❌ Kein USB gemountet<br>Bitte USB einstecken';
+                        document.getElementById('usb-status').className = 'status error';
+                    }
+                })
+                .fail(function () {
+                    usbPath = null;
+                    document.getElementById('usb-status').innerHTML = '❌ Kein USB gemountet<br>Bitte USB einstecken';
+                    document.getElementById('usb-status').className = 'status error';
+                });
+
+            // Check local space
+            cockpit.spawn(['df', '-h', '/'], { superuser: 'try' })
+                .done(function (output) {
+                    var lines = output.split('\n');
+                    if (lines.length > 1) {
+                        var parts = lines[1].split(/\s+/);
+                        document.getElementById('local-status').innerHTML = '<strong>✅ Verfügbar</strong><br>Frei: ' + parts[3] + ' von ' + parts[1];
+                        document.getElementById('local-status').className = 'status success';
+                    }
+                });
+        }
+
+        function checkBackupStatus() {
+            if (isCheckingStatus) return;
+            isCheckingStatus = true;
+
+            cockpit.spawn(['cat', '/tmp/pi-backup-status.txt'], { superuser: 'try', err: 'ignore' })
+                .done(function (output) {
+                    parseStatus(output.trim());
+                })
+                .fail(function () {
+                    if (backupRunning) {
+                        backupRunning = false;
+                        enableControls();
+                        statusLog('💤 Kein Backup aktiv');
+                    }
+                })
+                .always(function () {
+                    isCheckingStatus = false;
+                });
+        }
+
+        function parseStatus(statusLine) {
+            var parts = statusLine.split(':');
+            if (parts.length < 3) return;
+
+            var status = parts[0];
+            var progress = parseInt(parts[1]);
+            var messageParts = parts.slice(2).join(':').split('|');
+            var message = messageParts[0];
+            var file = messageParts[1] || '';
+
+            if (status === 'RUNNING') {
+                if (!backupRunning) {
+                    statusLog('⚡ Backup läuft: ' + message);
+                    document.getElementById('output').classList.remove('hidden');
+                    showDetailedLog();
+                }
+                backupRunning = true;
+                disableControls();
+
+                document.getElementById('running-alert').classList.remove('hidden');
+                document.getElementById('completed-alert').classList.add('hidden');
+                document.getElementById('running-status').textContent = message;
+
+                document.getElementById('progress-container').classList.remove('hidden');
+                document.getElementById('progress-phase').textContent = message;
+                updateProgress(progress, message);
+
+                statusLog('📊 Fortschritt: ' + progress + '% - ' + message);
+
+            } else if (status === 'SUCCESS') {
+                if (backupRunning) {
+                    statusLog('🎉 Backup erfolgreich abgeschlossen!');
+                    statusLog('📁 Datei: ' + file);
+                    statusLog('💾 ' + message);
+                }
+                backupRunning = false;
+                enableControls();
+
+                document.getElementById('running-alert').classList.add('hidden');
+                document.getElementById('completed-alert').classList.remove('hidden');
+                document.getElementById('completed-details').innerHTML = message + '<br>📁 Datei: ' + file;
+
+                updateProgress(100, '✅ Backup erfolgreich!');
+                document.getElementById('progress-bar').classList.add('success');
+
+                setTimeout(function () { listBackups(); }, 2000);
+
+            } else if (status === 'ERROR') {
+                if (backupRunning) {
+                    statusLog('❌ FEHLER: ' + message);
+                }
+                backupRunning = false;
+                enableControls();
+
+                document.getElementById('running-alert').classList.add('hidden');
+
+                updateProgress(progress, '❌ Fehler: ' + message);
+                document.getElementById('progress-bar').classList.add('error');
+            }
+        }
+
+        function startStatusPolling() {
+            if (statusCheckInterval) {
+                clearInterval(statusCheckInterval);
+            }
+
+            statusCheckInterval = setInterval(function () {
+                checkBackupStatus();
+            }, 10000);
+        }
+
+        function startLogPolling() {
+            if (logCheckInterval) {
+                clearInterval(logCheckInterval);
+            }
+
+            logCheckInterval = setInterval(function () {
+                if (backupRunning) {
+                    updateLiveLog();
+                    listBackups();
+                }
+            }, 10000);
+        }
+
+        function updateLiveLog() {
+            cockpit.spawn(['tail', '-c', '+' + (lastLogSize + 1), '/tmp/pi-backup.log'], { superuser: 'try', err: 'ignore' })
+                .done(function (output) {
+                    if (output.trim()) {
+                        log(output);
+                        lastLogSize += output.length;
+
+                        var lines = output.trim().split('\n');
+                        var lastLines = lines.slice(-3);
+                        lastLines.forEach(function (line) {
+                            if (line.trim()) {
+                                statusLog('📝 ' + line);
+                            }
+                        });
+                    }
+                });
+        }
+
+        function showDetailedLog() {
+            statusLog('📄 Lade detailliertes Backup-Log...');
+
+            cockpit.spawn(['cat', '/tmp/pi-backup.log'], { superuser: 'try', err: 'ignore' })
+                .done(function (output) {
+                    if (output.trim()) {
+                        document.getElementById('log').textContent = output;
+                        document.getElementById('output').classList.remove('hidden');
+                        document.getElementById('log').scrollTop = document.getElementById('log').scrollHeight;
+
+                        lastLogSize = output.length;
+
+                        statusLog('✅ Detailliertes Log geladen (' + output.split('\n').length + ' Zeilen)');
+                    } else {
+                        document.getElementById('log').textContent = 'Log-Datei ist leer oder existiert nicht';
+                        document.getElementById('output').classList.remove('hidden');
+                        statusLog('⚠️ Log-Datei ist leer');
+                    }
+                })
+                .fail(function () {
+                    document.getElementById('log').textContent = 'Keine Log-Datei gefunden\nLog wird erstellt wenn Backup startet.';
+                    document.getElementById('output').classList.remove('hidden');
+                    statusLog('⚠️ Keine Log-Datei gefunden');
+                });
+        }
+
+        function cancelBackup() {
+            statusLog('🛑 Abbrechen des Backups...');
+            log('🛑 Backup wird abgebrochen...');
+
+            document.getElementById('btn-cancel-backup').disabled = true;
+            document.getElementById('btn-cancel-backup').textContent = '⏳ Breche ab...';
+
+            cockpit.spawn(['bash', '-c', 'systemctl stop pi-backup-job-* 2>/dev/null; pkill -f pi-backup-advanced'],
+                { superuser: 'require', err: 'ignore' })
+                .done(function () {
+                    statusLog('✅ Backup-Prozess gestoppt');
+                    log('✅ Backup-Prozess wurde gestoppt');
+
+                    var cancelCmd = ['bash', '-c', 'echo "ERROR:0:Backup wurde abgebrochen" > /tmp/pi-backup-status.txt'];
+                    cockpit.spawn(cancelCmd, { superuser: 'require' })
+                        .done(function () {
+                            statusLog('📝 Status auf "Abgebrochen" gesetzt');
+                            cleanupIncompleteBackup();
+                        });
+
+                    backupRunning = false;
+                    enableControls();
+
+                    document.getElementById('running-alert').classList.add('hidden');
+                    document.getElementById('progress-phase').textContent = '🛑 Backup abgebrochen';
+                    document.getElementById('progress-bar').classList.add('error');
+                    document.getElementById('progress-bar').textContent = 'Abgebrochen';
+                })
+                .fail(function (err) {
+                    statusLog('❌ Fehler beim Abbrechen: ' + err);
+                    log('❌ Fehler beim Abbrechen: ' + err);
+                    document.getElementById('btn-cancel-backup').disabled = false;
+                    document.getElementById('btn-cancel-backup').textContent = '🛑 Backup abbrechen';
+                });
+        }
+
+        function cleanupIncompleteBackup() {
+            statusLog('🧹 Räume unfertige Backup-Dateien auf...');
+            log('🧹 Lösche unfertige Backup-Dateien...');
+
+            var today = new Date().toISOString().split('T')[0];
+            var cleanupCmd = ['bash', '-c',
+                'find /mnt/usb-backup /mnt/backup-local -name "pi-backup-' + today + '*.img*" -type f -delete 2>/dev/null; ' +
+                'echo "Cleanup abgeschlossen"'];
+
+            cockpit.spawn(cleanupCmd, { superuser: 'require', err: 'ignore' })
+                .done(function (output) {
+                    statusLog('✅ Aufräumen abgeschlossen');
+                    log('✅ ' + output);
+                })
+                .fail(function () {
+                    statusLog('⚠️ Aufräumen übersprungen (keine Dateien gefunden)');
+                });
+        }
+
+        function startBackup(cmd) {
+            backupRunning = true;
+            disableControls();
+            lastLogSize = 0;
+
+            document.getElementById('output').classList.remove('hidden');
+            document.getElementById('progress-container').classList.remove('hidden');
+            document.getElementById('running-alert').classList.remove('hidden');
+            document.getElementById('completed-alert').classList.add('hidden');
+            document.getElementById('log').textContent = '';
+
+            updateProgress(5, '🚀 Starte Backup...');
+
+            statusLog('🚀 Backup wird gestartet...');
+            statusLog('📝 Befehl: ' + cmd.join(' '));
+            statusLog('⏰ Geschätzte Dauer: 30-90 Minuten');
+            statusLog('💡 Backup läuft als Hintergrund-Service!');
+            statusLog('💡 Du kannst Browser schließen - Backup läuft weiter!');
+
+            log('🚀 Starte Backup als Hintergrund-Service...');
+            log('📝 Befehl: ' + cmd.join(' '));
+            log('⏰ Geschätzte Dauer: 30-90 Minuten');
+            log('💡 Das Backup läuft als systemd-Service im Hintergrund!');
+            log('💡 Du kannst diese Seite verlassen, Browser schließen, morgen wiederkommen!');
+            log('💡 Der Status-Monitor zeigt dir beim Zurückkehren den aktuellen Fortschritt!');
+            log('');
+
+            var startCmd = ['/usr/local/bin/pi-backup-start'].concat(cmd.slice(1));
+
+            cockpit.spawn(startCmd, { superuser: 'require', err: 'out' })
+                .done(function (output) {
+                    log('✅ Backup-Service gestartet!');
+                    log(output);
+                    statusLog('✅ Backup-Service läuft im Hintergrund');
+                    statusLog('📡 Status-Updates alle 10 Sekunden');
+                })
+                .fail(function (err) {
+                    log('❌ FEHLER beim Starten: ' + err);
+                    statusLog('❌ FEHLER beim Starten: ' + err);
+                    backupRunning = false;
+                    enableControls();
+                });
+        }
+
+        function updateProgress(percent, phase) {
+            document.getElementById('progress-bar').style.width = percent + '%';
+            document.getElementById('progress-bar').textContent = Math.round(percent) + '%';
+
+            if (percent >= 100) {
+                document.getElementById('progress-bar').classList.add('success');
+            } else if (percent >= 50) {
+                document.getElementById('progress-bar').classList.add('warning');
+            }
+
+            var info = '';
+            if (percent < 50) {
+                info = 'Phase 1/3: Image wird erstellt (dd)';
+            } else if (percent < 90) {
+                info = 'Phase 2/3: Image wird verkleinert (PiShrink)';
+            } else if (percent < 100) {
+                info = 'Phase 3/3: Image wird komprimiert (gzip)';
+            } else {
+                info = 'Alle Phasen abgeschlossen!';
+            }
+            document.getElementById('progress-info').textContent = info;
+        }
+
+        function disableControls() {
+            document.getElementById('btn-start').disabled = true;
+            document.getElementById('btn-start').style.display = 'none';
+            document.getElementById('btn-refresh').style.display = 'none';
+
+            document.getElementById('card-usb').style.display = 'none';
+            document.getElementById('card-local').style.display = 'none';
+
+            document.getElementById('opt-shrink').disabled = true;
+            document.getElementById('opt-compress').disabled = true;
+
+            var optionsSection = document.querySelector('h2:nth-of-type(2)');
+            if (optionsSection) {
+                optionsSection.style.display = 'none';
+                optionsSection.nextElementSibling.style.display = 'none';
+                optionsSection.nextElementSibling.nextElementSibling.style.display = 'none';
+            }
+
+            var targetSection = document.querySelector('h2:nth-of-type(1)');
+            if (targetSection) {
+                targetSection.style.display = 'none';
+            }
+        }
+
+        function enableControls() {
+            document.getElementById('btn-start').style.display = 'inline-block';
+            document.getElementById('btn-refresh').style.display = 'inline-block';
+
+            document.getElementById('card-usb').style.display = 'block';
+            document.getElementById('card-local').style.display = 'block';
+            document.getElementById('card-usb').classList.remove('disabled');
+            document.getElementById('card-local').classList.remove('disabled');
+
+            document.getElementById('opt-shrink').disabled = false;
+            document.getElementById('opt-compress').disabled = false;
+
+            var optionsSection = document.querySelector('h2:nth-of-type(2)');
+            if (optionsSection) {
+                optionsSection.style.display = 'block';
+                optionsSection.nextElementSibling.style.display = 'block';
+                optionsSection.nextElementSibling.nextElementSibling.style.display = 'block';
+            }
+
+            var targetSection = document.querySelector('h2:nth-of-type(1)');
+            if (targetSection) {
+                targetSection.style.display = 'block';
+            }
+
+            // Re-check admin status for button
+            cockpit.user().then(function (user) {
+                if (user.privileged && selectedTarget) {
+                    document.getElementById('btn-start').disabled = false;
+                } else {
+                    document.getElementById('btn-start').disabled = true;
+                }
+            });
+        }
+
+        function listBackups() {
+            document.getElementById('backup-list').innerHTML = '<p style="color: #666;">Lade Backup-Liste...</p>';
+
+            var searchPaths = [];
+            if (usbPath) searchPaths.push(usbPath);
+            searchPaths.push('/mnt/backup-local');
+
+            var allBackups = [];
+            var completed = 0;
+            var targetPath = selectedTarget === 'usb' && usbPath ? usbPath : '/mnt/backup-local';
+
+            cockpit.spawn(['df', '-h', targetPath], { superuser: 'try' })
+                .done(function (output) {
+                    var lines = output.split('\n');
+                    if (lines.length > 1) {
+                        var parts = lines[1].split(/\s+/);
+                        var spaceInfo = '💾 Verfügbar: ' + parts[3] + ' von ' + parts[1] + ' (' + parts[4] + ' belegt)';
+                        document.getElementById('backup-space-info').textContent = spaceInfo;
+                    }
+                })
+                .fail(function () {
+                    document.getElementById('backup-space-info').textContent = '';
+                });
+
+            if (searchPaths.length === 0) {
+                document.getElementById('backup-list').innerHTML = '<p style="color: #666;">Kein Backup-Speicher verfügbar</p>';
+                return;
+            }
+
+            searchPaths.forEach(function (path) {
+                cockpit.spawn(['find', path, '-name', 'pi-backup-*.img*', '-type', 'f', '-printf', '%p|%s|%TY-%Tm-%Td %TH:%TM\n'],
+                    { superuser: 'try', err: 'ignore' })
+                    .done(function (data) {
+                        if (data.trim()) {
+                            var files = data.trim().split('\n');
+                            files.forEach(function (line) {
+                                var parts = line.split('|');
+                                if (parts.length >= 3) {
+                                    allBackups.push({
+                                        path: parts[0],
+                                        size: formatBytes(parseInt(parts[1])),
+                                        date: parts[2],
+                                        location: path
+                                    });
+                                }
+                            });
+                        }
+                        completed++;
+                        if (completed === searchPaths.length) {
+                            displayBackups(allBackups);
+                        }
+                    })
+                    .fail(function () {
+                        completed++;
+                        if (completed === searchPaths.length) {
+                            displayBackups(allBackups);
+                        }
+                    });
+            });
+        }
+
+        function displayBackups(backups) {
+            if (backups.length === 0) {
+                document.getElementById('backup-list').innerHTML = '<p style="color: #666;">Noch keine Backups vorhanden</p>';
+                return;
+            }
+
+            backups.sort(function (a, b) {
+                return b.date.localeCompare(a.date);
+            });
+
+            var html = '<table><thead><tr><th>Dateiname</th><th>Größe</th><th>Erstellt</th><th>Speicherort</th></tr></thead><tbody>';
+
+            backups.forEach(function (backup) {
+                var filename = backup.path.split('/').pop();
+                var isShrunk = filename.indexOf('.img.gz') !== -1;
+                var shrunkBadge = isShrunk ? ' <span style="background: #28a745; color: white; padding: 2px 8px; border-radius: 3px; font-size: 11px;">GESCHRINKT</span>' : '';
+
+                html += '<tr>';
+                html += '<td><strong>' + filename + '</strong>' + shrunkBadge + '</td>';
+                html += '<td>' + backup.size + '</td>';
+                html += '<td>' + backup.date + '</td>';
+                html += '<td>' + backup.location + '</td>';
+                html += '</tr>';
+            });
+
+            html += '</tbody></table>';
+            document.getElementById('backup-list').innerHTML = html;
+
+            statusLog('📋 Backup-Liste aktualisiert: ' + backups.length + ' Backup(s) gefunden');
+        }
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            var k = 1024;
+            var sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+            var i = Math.floor(Math.log(bytes) / Math.log(k));
+            return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+        }
+
+        function statusLog(msg) {
+            var logEl = document.getElementById('status-log');
+            var time = new Date().toLocaleTimeString('de-DE');
+
+            var lines = logEl.textContent.split('\n');
+            if (lines.length > 20) {
+                lines = lines.slice(-19);
+                logEl.textContent = lines.join('\n') + '\n';
+            }
+
+            logEl.textContent += '[' + time + '] ' + msg + '\n';
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        function log(msg) {
+            var logEl = document.getElementById('log');
+            var time = new Date().toLocaleTimeString('de-DE');
+            logEl.textContent += '[' + time + '] ' + msg + '\n';
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+    </script>
+</body>
+
+</html>
